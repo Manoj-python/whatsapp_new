@@ -2466,3 +2466,20 @@ def send_whatsapp_payment_template(app_key, to, customer_name, amount, short_cod
 
 
 
+
+
+def open_same_ask(CaseModel, category_id, mobile='', loan_number=''):
+    """Open ticket with the SAME category for this loan (else mobile).
+    8 Dec 2026: 6 duplicate sets - agents clicked "create anyway", the app
+    and field executives had no check at all. Same ask = one ticket."""
+    if not category_id:
+        return None
+    q = CaseModel.objects.filter(category_id=category_id,
+                                 status__in=['Open', 'In Progress', 'Reopened']).order_by('created_at')
+    ln = (loan_number or '').replace(' ', '').upper()
+    if ln:
+        hit = q.filter(loan_number__iexact=ln).first()
+        if hit:
+            return hit
+    m = ''.join(ch for ch in str(mobile or '') if ch.isdigit())[-10:]
+    return q.filter(mobile__endswith=m).first() if len(m) == 10 else None

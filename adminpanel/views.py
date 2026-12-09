@@ -1114,6 +1114,11 @@ def get_filtered_cases_api(request):
     if category and category != 'all':
         queryset = queryset.filter(category__name=category)
 
+    # ─── Source filter (26 Nov 2026) ──────────────────────────────
+    source = request.GET.get('source')
+    if source and source != 'all':
+        queryset = queryset.filter(source=source)
+
     # Department counts for the filtered queryset
     dept_counts = queryset.values('group__name').annotate(count=Count('id')).order_by('-count')
     department_counts = [{'name': item['group__name'], 'count': item['count']} for item in dept_counts]
@@ -1140,6 +1145,8 @@ def get_filtered_cases_api(request):
         'current_level': c.current_level,
         'status': c.status,
         'employee_number': c.employee_number,
+        'source': c.source,
+        'created_by': c.created_by,
         'created_at': c.created_at.isoformat(),
     } for c in cases]
 
@@ -1172,6 +1179,8 @@ def search_cases_api(request):
         'current_level': c.current_level,
         'group_name': c.group.name if c.group else None,
         'employee_number': c.employee_number,
+        'source': c.source,
+        'created_by': c.created_by,
         'subgroup_name': c.subgroup.name if c.subgroup else None,
         'category_name': c.category.name if c.category else None,
     } for c in cases]

@@ -47,6 +47,7 @@ urlpatterns = [
     #path('case/<str:case_id>/close/', views.close_case_api2, name='close_case'),
     # path('case/<str:case_id>/reopen/', reopen_case_api, name='reopen_case'),
     path('case/<str:case_id>/assign/', views.assign_case_api2, name='assign_case'),
+    path('case/<str:case_id>/start/', views.start_case_api2, name='start_case'),
     path('case/<str:case_id>/timeline/', views.get_case_timeline_api2, name='case_timeline'),
     path('case/<str:case_id>/permissions/', views.get_case_action_permissions2, name='case_permissions'),
     path('case/by-mobile/', views.get_case_by_mobile2, name='get_case_by_mobile'),

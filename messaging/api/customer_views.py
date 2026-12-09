@@ -84,6 +84,17 @@ def customer_create_ticket(request):
             status=status.HTTP_400_BAD_REQUEST
         )
 
+    # SAME ASK ALREADY OPEN -> hand back that ticket, create nothing (8 Dec 2026)
+    from messaging2.utils import open_same_ask
+    vd = serializer.validated_data
+    same = open_same_ask(get_case_model(app), getattr(vd.get('category'), 'id', None),
+                         vd.get('mobile'), vd.get('loan_number'))
+    if same:
+        return Response({'success': True, 'existing': True, 'case_id': same.case_id,
+                         'customer_token': same.customer_token, 'app': app,
+                         'message': f'Ticket {same.case_id} is already open for this.'},
+                        status=status.HTTP_201_CREATED)
+
     # Save the case
     case = serializer.save()
 
@@ -293,13 +304,32 @@ def customer_add_comment(request, token):
     Add a reply/remark to an existing ticket.
     Token identifies the ticket uniquely.
     """
-    case = get_object_or_404(Case, customer_token=token)
+    # ?app= picks the company's table (Padmasai = psf), as tickets_by_mobile
+    # does. Portal 28 Nov 2026: bot notes on Padmasai tickets.
+    app_key = request.query_params.get('app')
+    case = get_object_or_404(get_case_model(app_key) if app_key else Case,
+                             customer_token=token)
 
     if case.status == 'Closed':
         return Response(
             {'error': 'This ticket is closed. Please reopen it first.'},
             status=status.HTTP_400_BAD_REQUEST
         )
+
+    if not isinstance(case, Case):
+        text = (request.data.get('comment') or '').strip()
+        if not text:
+            return Response({'error': {'comment': ['required']}}, status=status.HTTP_400_BAD_REQUEST)
+        from messaging2.models import Agent  # agent_id is NOT NULL in the table
+        comment = case.comments.create(agent=Agent.objects.filter(agent_id="BOT-WHATSAPP").first(),
+                                       agent_name="Customer", comment=text, is_internal=False)
+        if case.status == 'Resolved':
+            case.status = 'Reopened'
+            case.reopen_count += 1
+            case.reopen_reason = "Customer replied on resolved ticket"
+            case.save(update_fields=['status', 'reopen_count', 'reopen_reason'])
+        return Response({'success': True, 'comment_id': comment.id,
+                         'message': 'Comment added successfully!'}, status=status.HTTP_201_CREATED)
 
     serializer = CustomerCommentSerializer(
         data=request.data,

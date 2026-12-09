@@ -530,6 +530,17 @@
                     <button class="btn btn-outline-primary btn-sm tab-btn" data-tab="resolved" onclick="setTab('resolved')">Resolved</button>
                     <button class="btn btn-outline-primary btn-sm tab-btn" data-tab="closed" onclick="setTab('closed')">Closed</button>
                 </div>
+                <!-- Source filter (26 Nov 2026) -->
+                <select id="sourceFilter" class="form-select form-select-sm me-2" style="width: 190px;" onchange="setSource(this.value)">
+                    <option value="all">All Sources</option>
+                    <option value="Customer Portal">Customer Portal</option>
+                    <option value="email">Email</option>
+                    <option value="Notice">Notice (RBI / bureau)</option>
+                    <option value="Whatsapp">WhatsApp</option>
+                    <option value="WhatsApp Marketing Campaign">WhatsApp Marketing Campaign</option>
+                    <option value="Call">Call</option>
+                    <option value="Physicalvisit">Physical visit</option>
+                </select>
                 <!-- Search -->
                 <div class="input-group input-group-sm" style="width: 300px;">
                     <input type="text" id="searchInput" class="form-control" placeholder="Search by Case ID or Loan Number...">
@@ -744,6 +755,8 @@
     let currentSubgroup = 'all';
     let currentDepartment = 'all';
     let currentCategory = 'all';  // NEW
+    let currentSource = 'all';  // Source filter (26 Nov 2026)
+    function setSource(v) { currentSource = v || 'all'; loadCases(); }
     let allSubgroups = JSON.parse('{{ all_subgroups_json|safe }}');
     let allCategories = JSON.parse('{{ all_categories_json|safe }}');
 
@@ -903,6 +916,11 @@
             params.append('category', currentCategory);
         }
 
+        // Source filter
+        if (currentSource && currentSource !== 'all') {
+            params.append('source', currentSource);
+        }
+
         params.append('page', page || 1);
         const url = buildUrl('/adminpanel/api/cases/') + '&' + params.toString();
 
@@ -947,7 +965,7 @@
                     <thead>
                         <tr>
                             <th>Case ID</th><th>Customer</th><th>Mobile</th><th>Loan Number</th>
-                            <th>Department</th><th>Subgroup</th><th>Category</th><th>Assigned ID</th><th>Level</th><th>Status</th><th>Created</th><th>Actions</th>
+                            <th>Department</th><th>Subgroup</th><th>Category</th><th>Source</th><th>Assigned ID</th><th>Level</th><th>Status</th><th>Created</th><th>Actions</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -967,6 +985,7 @@
                     <td><span class="badge bg-secondary">${escapeHtml(c.group_name || '-')}</span></td>
                     <td><span class="badge bg-info">${escapeHtml(c.subgroup_name || '-')}</span></td>
                     <td><span class="badge bg-secondary">${escapeHtml(c.category_name || '-')}</span></td>
+                    <td title="${escapeHtml(c.created_by || '')}"><small>${escapeHtml(c.source || '-')}</small><br><small class="text-muted">${escapeHtml(c.created_by || '')}</small></td>
                     <td>${c.employee_number ? `<span class="badge bg-primary">${escapeHtml(c.employee_number)}</span>` : '<span class="text-muted">-</span>'}</td>
                     <td><span class="badge bg-${c.current_level === 'ESC1' ? 'success' : c.current_level === 'ESC2' ? 'info' : c.current_level === 'ESC3' ? 'warning' : c.current_level === 'ESC4' ? 'danger' : 'dark'}">${c.current_level}</span></td>
                     <td><span class="status-badge ${statusClass}">${c.status || 'Open'}</span></td>

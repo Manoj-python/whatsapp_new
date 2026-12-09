@@ -4,6 +4,28 @@ from rest_framework import serializers
 from messaging.models import Case, CaseComment
 import os
 
+# ─── Source from the caller's created_by ───────────────────────
+# First prefix that matches wins (so "Email (regulator)" before "Email").
+# Values are existing Case.source choices; unknown callers keep
+# "Customer Portal", the value this API always set.
+SOURCE_BY_CREATED_BY = [
+    ("Email (regulator)", "Notice"),
+    ("Email", "email"),
+    ("WhatsApp bot", "Whatsapp"),
+    ("Care desk call", "Call"),
+    ("Visitors desk", "Physicalvisit"),
+    ("Executive app", "Physicalvisit"),
+]
+
+
+def source_for(created_by):
+    created_by = (created_by or "").strip()
+    for prefix, source in SOURCE_BY_CREATED_BY:
+        if created_by.startswith(prefix):
+            return source
+    return "Customer Portal"
+
+
 # ─── File Size Limits ──────────────────────────────────────────
 
 MAX_FILE_SIZE = {
@@ -82,7 +104,6 @@ class CustomerTicketCreateSerializer(serializers.ModelSerializer):
         # Auto‑generate case ID
         case_id = f"CASE-{timezone.now().strftime('%Y%m%d')}-{uuid.uuid4().hex[:6].upper()}"
         validated_data['case_id'] = case_id
-        validated_data['source'] = 'Customer Portal'
         validated_data['status'] = 'Open'
         validated_data['current_level'] = 'ESC2'
         validated_data['priority'] = 'Medium'
@@ -90,6 +111,7 @@ class CustomerTicketCreateSerializer(serializers.ModelSerializer):
         # Get created_by from context or use default
         created_by = self.context.get('request').data.get('created_by', 'Customer Portal')
         validated_data['created_by'] = created_by
+        validated_data['source'] = source_for(created_by)
         
         app = self.context.get('app', 'sms')
         validated_data['source_app'] = app
@@ -152,8 +174,10 @@ class CustomerCommentSerializer(serializers.ModelSerializer):
             )
             comment = (comment + f"\n\n📎 Attachment: {attachment.name}") if comment else f"📎 Attachment: {attachment.name}"
 
+        from messaging2.models import Agent  # comments need an agent row (agent_id NOT NULL)
         return CaseComment.objects.create(
             case=self.context['case'],
+            agent=Agent.objects.filter(agent_id="BOT-WHATSAPP").first(),
             agent_name="Customer",
             comment=comment,
             is_internal=False,

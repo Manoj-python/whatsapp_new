@@ -3306,6 +3306,39 @@ def reopen_case_api2(request, case_id):
         return _server_error(e)
 
 @_login_json
+def start_case_api2(request, case_id):
+    """START WORKING (Dilip, 3 Dec 2026): the agent who picks a ticket up owns
+    it - assigned to him and marked In Progress, in one click. Any member of
+    the ticket's department may take it; a ticket someone else already holds
+    is not taken over (the manager's Assign does that)."""
+    if request.method != 'POST':
+        return JsonResponse({'error': 'POST required'}, status=405)
+    try:
+        CaseModel = get_case_model_for_app(request)
+        agent = get_agent_from_user(request.user)
+        case = CaseModel.objects.get(case_id=case_id)
+        if case.status in ['Resolved', 'Closed']:
+            return JsonResponse({'error': f'Case is {case.status}'}, status=400)
+        if agent.role != 'ADMIN' and case.group and case.group not in agent.groups.all():
+            return JsonResponse({'error': f'Only {case.group.name} can pick this up'}, status=403)
+        if case.assigned_to_id and case.assigned_to_id != agent.id and case.status == 'In Progress':
+            return JsonResponse({'error': f'Already being worked by {case.assigned_to_name}'}, status=400)
+        case.assigned_to = agent
+        case.assigned_to_name = agent.name
+        case.status = 'In Progress'
+        case.save()
+        try:
+            case.comments.create(agent=agent, agent_name=agent.name, is_internal=True,
+                                 comment=f"Started working on this ticket - {agent.name}")
+        except Exception:
+            pass
+        return JsonResponse({'success': True, 'message': f'You are now working on {case.case_id}'})
+    except CaseModel.DoesNotExist:
+        return JsonResponse({'error': 'Case not found'}, status=404)
+    except Exception as e:
+        return _server_error(e)
+
+@_login_json
 def assign_case_api2(request, case_id):
     if request.method != 'POST':
         return JsonResponse({'error': 'POST required'}, status=405)
@@ -3562,6 +3595,12 @@ def create_case_from_chat_api2(request):
                     'existing': True,
                     'message': 'An active case already exists. Create new anyway?'
                 })
+
+        # SAME ASK ALREADY OPEN: no "create anyway" for the same category (8 Dec 2026)
+        from messaging2.utils import open_same_ask
+        same = open_same_ask(CaseModel, category_id, mobile, loan_number)
+        if same:
+            return JsonResponse({'error': f'{same.case_id} is already open for this ({same.status}). Add your note there instead of a new ticket.'}, status=409)
 
         # ─── Determine initial level ────────────────────────────────────
         initial_level = 'ESC2'  # chat-created tickets start at ESC2 (Dilip, 2026-09-13)

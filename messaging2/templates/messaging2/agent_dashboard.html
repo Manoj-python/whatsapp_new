@@ -146,6 +146,7 @@
                                 <td>{{ case.created_at|date:"d/m/Y H:i" }}</td>
                                 <td>
                                     <button class="btn btn-sm btn-primary" onclick="viewCase('{{ case.case_id }}')"><i class="fas fa-eye"></i></button>
+                                    {% if case.status == 'Open' or case.status == 'Reopened' %}<button class="btn btn-sm btn-info" onclick="startWorking('{{ case.case_id }}')" title="Start working"><i class="fas fa-play"></i> Start</button>{% endif %}
                                     {% if can_resolve and case.status != 'Closed' and case.status != 'Resolved' %}
                                     <button class="btn btn-sm btn-success" onclick="resolveCase('{{ case.case_id }}')"><i class="fas fa-check"></i> Resolve</button>
                                     {% endif %}
@@ -200,6 +201,9 @@ function renderCaseTable(cases) {
     </tr></thead><tbody>`;
     for (let c of cases) {
         let actionsHtml = `<button class="btn btn-sm btn-primary" onclick="viewCase('${c.case_id}')"><i class="fas fa-eye"></i></button>`;
+        if (c.status === 'Open' || c.status === 'Reopened') {
+            actionsHtml += ` <button class="btn btn-sm btn-info" onclick="startWorking('${c.case_id}')" title="Start working"><i class="fas fa-play"></i> Start</button>`;
+        }
         // Show resolve button only if user has permission AND case is not closed/resolved
         if (canResolve && c.status !== 'Closed' && c.status !== 'Resolved') {
             actionsHtml += ` <button class="btn btn-sm btn-success" onclick="resolveCase('${c.case_id}')"><i class="fas fa-check"></i> Resolve</button>`;

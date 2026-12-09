@@ -272,6 +272,7 @@
             </div>
              <div class="row mt-3">
                 <div class="col-12 text-center">
+                    ${(caseData.status === 'Open' || caseData.status === 'Reopened') ? `<button class="btn btn-primary btn-sm me-2" onclick="startWorking('${caseData.case_id}')"><i class="fas fa-play"></i> Start working</button>` : ''}
                     <button class="btn btn-outline-info btn-sm" onclick="viewDescriptionHistory('${caseData.case_id}')">
                         <i class="fas fa-file-alt"></i> View Description History
                     </button>
@@ -450,6 +451,18 @@
             }
         })
         .catch(error => alert('Error: ' + error.message));
+    }
+
+    // ─── START WORKING (3 Dec 2026) ────────────────────────────────
+    function startWorking(caseId) {
+        fetch(addAppParam(`/messaging2/case/${caseId}/start/`), {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrftoken },
+            body: '{}'
+        })
+        .then(r => r.json())
+        .then(d => { if (d.success) { alert(d.message); location.reload(); } else { alert('Error: ' + d.error); } })
+        .catch(e => alert('Error: ' + e.message));
     }
 
     // ─── RESOLVE ──────────────────────────────────────────────────
